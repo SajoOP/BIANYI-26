@@ -1,0 +1,49 @@
+__bianyi26__ 1.0
+__meta__
+title: Errores Demo
+author: Equipo BIANYI
+description: Casos de prueba listos para demostrar deteccion de errores lexicos, sintacticos y semanticos
+__code__
+-- BANCO DE PRUEBAS DE ERRORES DE COMPILACION
+-- Por defecto activa errores semanticos multiples (tipos, break, return y codigo inalcanzable).
+-- Descomenta las lineas de Ejemplo 1 o Ejemplo 2 (o usa los botones del Editor) para probar cada fase.
+
+-- [EJEMPLO 1 - ERROR LEXICO] Descomenta la linea siguiente:
+-- let bad_char: int = 10 @ 2
+
+-- [EJEMPLO 2 - ERROR SINTACTICO] Descomenta las 2 lineas siguientes:
+-- fn rota(a int) -> int
+--   return a
+
+-- [EJEMPLO 3 - ERROR SEMANTICO: INCOMPATIBILIDAD DE TIPOS (str + int y condicion no bool)]
+let texto_invalido: str = "Puntaje: " + 100
+
+fn verificar_condicion()
+  if 42
+    cls(0)
+  end
+end
+
+-- [EJEMPLO 4 - ERROR SEMANTICO: BREAK FUERA DE BUCLE]
+fn salto_ilegal()
+  break
+end
+
+-- [EJEMPLO 5 - ERROR SEMANTICO: FUNCION SIN RETURN EN TODAS LAS RAMAS + CODIGO INALCANZABLE]
+fn retorno_incompleto(x: int) -> int
+  if x > 0
+    return x
+    let despues_return: int = 99
+  end
+end
+__gfx__
+-- Matriz hexadecimal de sprites 8x8 (paleta 0-f)
+-- sprite 0
+88000088
+88800888
+08888880
+00888800
+00888800
+08888880
+88800888
+88000088

@@ -1,0 +1,85 @@
+__bianyi26__ 1.0
+__meta__
+title: Optimizador Demo
+author: Equipo BIANYI
+description: Demostracion de Constant Folding, Propagation, Algebraic Simplification y Dead Code CFG
+__code__
+-- DEMO DE OPTIMIZACIONES SOBRE IR / CFG
+-- Alterna el interruptor "Optimizaciones: ON / OFF" y observa
+-- en el Inspector (Fases 4 y 5) el antes y despues en TAC, CFG y Bytecode.
+
+let resultado_global: int = 0
+let ruta_valor: int = 0
+let pulso: int = 0
+
+fn calcular_optimizable(entrada: int) -> int
+  -- 1. Constant Folding + Constant Propagation
+  let base: int = 2 + 3 * 4
+  let escalado: int = base + 6
+
+  -- 2. Algebraic Simplification (+ 0, * 1, * 0, x - x)
+  let con_cero: int = escalado + 0
+  let con_uno: int = con_cero * 1
+  let absorbido: int = entrada * 0
+  let cancelado: int = entrada - entrada
+
+  -- 3. Dead Store (variable local sin lecturas)
+  let temporal_sin_uso: int = 400 + 500
+
+  -- 4. Rama muerta en CFG (10 < 5 se pliega a false -> bloque eliminado)
+  if 10 < 5
+    let codigo_muerto: int = 999
+    return codigo_muerto
+  end
+
+  return con_uno + absorbido + cancelado
+end
+
+fn evaluar_ramas(flag: int) -> int
+  if 100 == 100
+    return 42 + flag * 0
+    -- Codigo inalcanzable tras return (eliminado del CFG)
+    let sombra: int = 777
+  else
+    -- Bloque else completamente inalcanzable en el CFG
+    let rama_muerta: int = flag + 55
+    return rama_muerta
+  end
+end
+
+fn _init()
+  resultado_global = calcular_optimizable(25)
+  ruta_valor = evaluar_ramas(9)
+end
+
+fn _update()
+  pulso = (pulso + 1) % 60
+end
+
+fn _draw()
+  cls(1)
+  rectfill(4, 4, 120, 120, 0)
+  rect(4, 4, 120, 120, 12)
+  print("OPT DEMO IR/CFG", 16, 12, 10)
+  line(10, 22, 117, 22, 5)
+
+  print("CALCULO = " + tostr(resultado_global), 12, 32, 11)
+  print("RAMA    = " + tostr(ruta_valor), 12, 44, 12)
+  print("ESPERADO: 20 Y 42", 12, 58, 6)
+
+  rectfill(12, 74, 104, 12, 1)
+  rectfill(12, 74, 20 + pulso, 12, 11)
+  print("VER INSPECTOR FASE 4", 16, 98, 7)
+  print("Y FASE 5 (ON/OFF)", 22, 108, 14)
+end
+__gfx__
+-- Matriz hexadecimal de sprites 8x8 (paleta 0-f)
+-- sprite 0
+00cccc00
+0cccccc0
+cc7777cc
+cc7cc7cc
+cc7777cc
+0cccccc0
+00cccc00
+00000000

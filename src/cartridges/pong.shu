@@ -1,0 +1,161 @@
+__bianyi26__ 1.0
+__meta__
+title: Pong 26
+author: Equipo BIANYI
+description: Pong clasico contra IA con aceleracion progresiva en BianScript
+__code__
+-- PONG 26 en BianScript
+-- Controles: Arriba / Abajo para mover tu paleta, Z para reiniciar
+
+let p1_y: float = 52.0
+let ai_y: float = 52.0
+let pad_h: int = 22
+let bx: float = 64.0
+let by: float = 64.0
+let vx: float = 1.6
+let vy: float = 1.1
+let p1_score: int = 0
+let ai_score: int = 0
+let winner: int = 0
+
+fn serve_ball(dir: float)
+  bx = 64.0
+  by = 64.0
+  vx = 1.6 * dir
+  vy = (rnd(2.0) - 1.0) * 1.4
+  if abs(vy) < 0.5
+    vy = 0.75
+  end
+end
+
+fn reset_match()
+  p1_y = 52.0
+  ai_y = 52.0
+  p1_score = 0
+  ai_score = 0
+  winner = 0
+  serve_ball(1.0)
+end
+
+fn _init()
+  reset_match()
+end
+
+fn clamp_paddle(y: float) -> float
+  if y < 14.0
+    return 14.0
+  elif y > 124.0 - pad_h
+    return 124.0 - pad_h
+  end
+  return y
+end
+
+fn _update()
+  if winner != 0
+    if btnp(4)
+      reset_match()
+    end
+    return
+  end
+
+  -- Entrada jugador (Arriba = 2, Abajo = 3)
+  if btn(2)
+    p1_y = p1_y - 2.4
+  end
+  if btn(3)
+    p1_y = p1_y + 2.4
+  end
+  p1_y = clamp_paddle(p1_y)
+
+  -- IA sencilla que sigue la pelota
+  let ai_center: float = ai_y + pad_h / 2.0
+  if by < ai_center - 3.0
+    ai_y = ai_y - 1.75
+  elif by > ai_center + 3.0
+    ai_y = ai_y + 1.75
+  end
+  ai_y = clamp_paddle(ai_y)
+
+  bx = bx + vx
+  by = by + vy
+
+  -- Rebote techo y suelo
+  if by <= 14.0
+    by = 14.0
+    vy = abs(vy)
+  elif by >= 124.0
+    by = 124.0
+    vy = -abs(vy)
+  end
+
+  -- Colision paleta izquierda (jugador)
+  if vx < 0.0 and bx <= 10.0 and bx >= 5.0 and by >= p1_y - 2.0 and by <= p1_y + pad_h + 2.0
+    bx = 10.0
+    vx = min(2.8, abs(vx) + 0.12)
+    vy = (by - (p1_y + pad_h / 2.0)) * 0.15
+  end
+
+  -- Colision paleta derecha (IA)
+  if vx > 0.0 and bx >= 117.0 and bx <= 122.0 and by >= ai_y - 2.0 and by <= ai_y + pad_h + 2.0
+    bx = 117.0
+    vx = -min(2.8, abs(vx) + 0.12)
+    vy = (by - (ai_y + pad_h / 2.0)) * 0.15
+  end
+
+  -- Anotacion
+  if bx < 0.0
+    ai_score = ai_score + 1
+    if ai_score >= 7
+      winner = 2
+    else
+      serve_ball(1.0)
+    end
+  elif bx > 128.0
+    p1_score = p1_score + 1
+    if p1_score >= 7
+      winner = 1
+    else
+      serve_ball(-1.0)
+    end
+  end
+end
+
+fn _draw()
+  cls(0)
+  rectfill(0, 0, 128, 12, 1)
+  line(0, 12, 127, 12, 6)
+  print("TU " + tostr(p1_score), 12, 3, 12)
+  print("IA " + tostr(ai_score), 92, 3, 8)
+
+  -- Linea central punteada
+  for y: int = 16, 126, 8 do
+    rectfill(63, y, 2, 4, 5)
+  end
+
+  -- Paletas y pelota
+  rectfill(6, flr(p1_y), 4, pad_h, 12)
+  rectfill(118, flr(ai_y), 4, pad_h, 8)
+  circfill(flr(bx), flr(by), 2, 10)
+
+  if winner != 0
+    rectfill(18, 48, 92, 34, 0)
+    rect(18, 48, 92, 34, 10)
+    if winner == 1
+      print("GANASTE EL SET!", 34, 55, 11)
+    else
+      print("GANO LA IA!", 42, 55, 8)
+    end
+    print("Z: REINICIAR", 40, 69, 7)
+  end
+end
+__gfx__
+-- Matriz hexadecimal de sprites 8x8 (paleta 0-f)
+-- sprite 0
+00aaaa00
+0a777aa0
+a77aaaa0
+aaaaaaaa
+aaaaaaaa
+aaaa99aa
+0aa99aa0
+00aaaa00

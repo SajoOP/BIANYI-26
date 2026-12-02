@@ -1,0 +1,195 @@
+__bianyi26__ 1.0
+__meta__
+title: Snake 26
+author: Equipo BIANYI
+description: Clasico arcade Snake en BianScript con arreglos y sprites 8x8
+__code__
+-- SNAKE 26 en BianScript
+-- Controles: Flechas para mover, Z para reiniciar
+
+let max_len: int = 256
+let sx: int[] = new int[256]
+let sy: int[] = new int[256]
+let slen: int = 4
+let dir: int = 1
+let next_dir: int = 1
+let fx: int = 10
+let fy: int = 7
+let score: int = 0
+let high_score: int = 0
+let frame: int = 0
+let game_over: bool = false
+
+fn spawn_food()
+  let tries: int = 0
+  while tries < 60 do
+    let cx: int = flr(rnd(16))
+    let cy: int = flr(rnd(14))
+    let on_snake: bool = false
+    for i: int = 0, slen do
+      if sx[i] == cx and sy[i] == cy
+        on_snake = true
+        break
+      end
+    end
+    if not on_snake
+      fx = cx
+      fy = cy
+      return
+    end
+    tries = tries + 1
+  end
+  fx = 3
+  fy = 3
+end
+
+fn reset_game()
+  slen = 4
+  dir = 1
+  next_dir = 1
+  score = 0
+  frame = 0
+  game_over = false
+  for i: int = 0, slen do
+    sx[i] = 7 - i
+    sy[i] = 7
+  end
+  spawn_food()
+end
+
+fn _init()
+  reset_game()
+end
+
+fn _update()
+  if game_over
+    if btnp(4)
+      reset_game()
+    end
+    return
+  end
+
+  -- Lectura de direccion evitando giro de 180 grados
+  if btn(0) and dir != 1
+    next_dir = 0
+  elif btn(1) and dir != 0
+    next_dir = 1
+  elif btn(2) and dir != 3
+    next_dir = 2
+  elif btn(3) and dir != 2
+    next_dir = 3
+  end
+
+  frame = frame + 1
+  if frame % 5 != 0
+    return
+  end
+
+  dir = next_dir
+  let nx: int = sx[0]
+  let ny: int = sy[0]
+  if dir == 0
+    nx = nx - 1
+  elif dir == 1
+    nx = nx + 1
+  elif dir == 2
+    ny = ny - 1
+  else
+    ny = ny + 1
+  end
+
+  -- Colision con bordes del tablero 16x14
+  if nx < 0 or nx >= 16 or ny < 0 or ny >= 14
+    game_over = true
+    return
+  end
+
+  -- Colision con el propio cuerpo
+  for i: int = 0, slen - 1 do
+    if sx[i] == nx and sy[i] == ny
+      game_over = true
+      return
+    end
+  end
+
+  -- Desplazar segmentos
+  let i: int = slen - 1
+  while i > 0 do
+    sx[i] = sx[i - 1]
+    sy[i] = sy[i - 1]
+    i = i - 1
+  end
+  sx[0] = nx
+  sy[0] = ny
+
+  -- Comer manzana
+  if nx == fx and ny == fy
+    score = score + 10
+    if score > high_score
+      high_score = score
+    end
+    if slen < max_len - 1
+      sx[slen] = sx[slen - 1]
+      sy[slen] = sy[slen - 1]
+      slen = slen + 1
+    end
+    spawn_food()
+  end
+end
+
+fn _draw()
+  cls(1)
+  -- Barra superior HUD
+  rectfill(0, 0, 128, 15, 0)
+  line(0, 15, 127, 15, 12)
+  print("PTS:" + tostr(score), 3, 5, 10)
+  print("MAX:" + tostr(high_score), 72, 5, 7)
+
+  -- Cuadricula sutil
+  rect(0, 16, 128, 112, 5)
+
+  -- Dibujar fruta con sprite 2
+  spr(2, fx * 8, 16 + fy * 8)
+
+  -- Dibujar cuerpo y cabeza
+  for i: int = 1, slen do
+    spr(1, sx[i] * 8, 16 + sy[i] * 8)
+  end
+  spr(0, sx[0] * 8, 16 + sy[0] * 8)
+
+  if game_over
+    rectfill(14, 46, 100, 38, 0)
+    rect(14, 46, 100, 38, 8)
+    print("FIN DEL JUEGO", 38, 54, 8)
+    print("PULSA Z", 50, 68, 7)
+  end
+end
+__gfx__
+-- Matriz hexadecimal de sprites 8x8 (paleta 0-f)
+-- sprite 0
+0bbbbbb0
+b3bbbb3b
+bb70b70b
+bbbbbbbb
+bbb88bbb
+b3bbbb3b
+0b3333b0
+00000000
+-- sprite 1
+03333330
+3bbbbbb3
+3b3bb3b3
+3bbbbbb3
+3bbbbbb3
+3b3bb3b3
+03333330
+00000000
+-- sprite 2
+000bb000
+000b0000
+08888880
+88778888
+88888888
+88888888
+08888880
+00888800

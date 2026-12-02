@@ -1,0 +1,19 @@
+{
+  "name": "bianyi-26",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BIANYI 26 (编译器 26) - Consola virtual minimalista estilo PICO-8 con lenguaje BianScript, compilador de 5 fases, optimizador IR/CFG y máquina virtual de pila",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0",
+    "vitest": "^3.0.5"
+  }
+}

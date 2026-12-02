@@ -1,0 +1,132 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{geometry}
+\geometry{margin=2.2cm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{amsmath}
+\usepackage{listings}
+\usepackage{xcolor}
+
+\definecolor{codebg}{rgb}{0.96,0.97,0.99}
+\lstset{
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  rulecolor=\color{gray!40}
+}
+
+\title{\textbf{BIANYI 26 (编译器 26): Consola Virtual Minimalista con Lenguaje Propio Tipado, Compilador de 5 Fases, Optimizador IR/CFG y Máquina Virtual de Pila}}
+\author{
+  Juan Luis Arteaga Mantovani \and
+  Luis Rodrigo Rivera \and
+  Juan Manuel Cristancho Alvarez \\
+  \\
+  \textit{Universidad Nacional de Colombia — Compiladores 2026-II}
+}
+\date{Diciembre de 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Se presenta el diseño, implementación y validación de \textbf{BIANYI 26}, una consola virtual estilo PICO-8 ($128\times 128$ píxeles, 16 colores y cartuchos en formato nativo \texttt{.shu}) impulsada por el lenguaje imperativo estáticamente tipado \textbf{BianScript}. El sistema implementa desde cero las cinco fases clásicas de un compilador (análisis léxico por AFD/RegEx, análisis sintáctico LL(1) con cálculo automático de conjuntos FIRST/FOLLOW y Pratt Parsing, análisis semántico con tabla de símbolos jerárquica y verificación de tipos/etiquetas/flujo, generación de IR en Código de Tres Direcciones y CFG, y generación de bytecode para una VM de pila con \textit{watchdog}), incorporando además un optimizador iterativo sobre AST/TAC/CFG y un inspector visual en tiempo real.
+\end{abstract}
+
+\section{Descripción del problema y de la aplicación de compiladores abordada}
+Las consolas de fantasía educativas como PICO-8 utilizan lenguajes dinámicos interpretados cuyas etapas internas de traducción permanecen opacas para el programador. Esto posterga errores de tipos hasta la ejecución y oculta los mecanismos mediante los cuales el código fuente se convierte en instrucciones ejecutables.
+
+\textbf{BIANYI 26} (\textit{biān-yì} 编-译, ``compilar y traducir'') aborda esta problemática mediante una consola virtual autocontenida cuyo formato de cartucho es \texttt{.shu} (\textit{shū} 书, ``libro''), acompañada por un lenguaje propio estáticamente tipado (\texttt{BianScript}) y un compilador construido íntegramente desde cero en TypeScript (sin generadores externos ni cajas negras). La aplicación cubre explícitamente las cinco unidades del curso de Compiladores y expone visualmente cada artefacto intermedio en tiempo real.
+
+\section{Arquitectura y decisiones principales de diseño}
+
+\subsection{Formato de cartucho \texttt{.shu} y Hardware Virtual}
+El módulo \texttt{src/cartridge/shuParser.ts} serializa y deserializa cartuchos compuestos por cabecera (\texttt{\_\_bianyi26\_\_ 1.0}), metadatos (\texttt{\_\_meta\_\_}), código fuente (\texttt{\_\_code\_\_}) y sprites $8\times 8$ en hexadecimal (\texttt{\_\_gfx\_\_}). El hardware virtual (\texttt{src/console/hardware.ts}) provee un \textit{framebuffer} de $128\times 128$ píxeles, paleta fija de 16 colores, fuente bitmap $4\times 6$, entrada de 6 botones (\texttt{btn}/\texttt{btnp}) y 19 syscalls tipadas (\texttt{cls}, \texttt{pset}, \texttt{pget}, \texttt{rect}, \texttt{rectfill}, \texttt{circ}, \texttt{circfill}, \texttt{line}, \texttt{spr}, \texttt{print}, \texttt{btn}, \texttt{btnp}, \texttt{rnd}, \texttt{flr}, \texttt{abs}, \texttt{min}, \texttt{max}, \texttt{tostr} y \texttt{len}).
+
+\subsection{Análisis Léxico (\texttt{lexer.ts})}
+Se definieron 11 expresiones regulares formales (\texttt{R1--R11}) y un modelo AFD conceptual de 14 estados (\texttt{q0--q13}) implementado manualmente con regla \textit{Maximal Munch} y rastreo exacto de línea y columna. Esto resuelve desambiguaciones entre comentarios (\texttt{--}), flecha de retorno (\texttt{->}) y signo menos (\texttt{-}), así como literales flotantes frente a enteros.
+
+\subsection{Análisis Sintáctico y Conjuntos FIRST/FOLLOW (\texttt{grammar.ts}, \texttt{parser.ts})}
+La Gramática Libre de Contexto de \texttt{BianScript} fue redactada sin recursión por la izquierda y factorizada (e.g., \texttt{IdentStmt -> IDENT IdentStmtTail}). El módulo \texttt{grammar.ts} ejecuta automáticamente el algoritmo de punto fijo para obtener los conjuntos $\text{FIRST}(X)$, $\text{FOLLOW}(X)$ y $\text{PREDICT}(A\to\alpha)$ sobre 47 no terminales y 98 producciones. El analizador combina descenso recursivo LL(1) para sentencias con \textit{Pratt Parsing} de 8 niveles para expresiones y recuperación en modo pánico.
+
+\subsection{Análisis Semántico y AST Decorado (\texttt{semantic.ts}, \texttt{ast.ts})}
+El analizador construye una tabla de símbolos jerárquica con ámbitos anidados y \textit{offsets} de memoria, decorando cada nodo del AST con su tipo resuelto (\texttt{int}, \texttt{float}, \texttt{bool}, \texttt{str}, \texttt{void}, \texttt{T[]}) y promociones implícitas (\texttt{int} $\to$ \texttt{float}). Se verifican:
+\begin{itemize}
+  \item Compatibilidad de tipos, rechazando \texttt{str + int}, condiciones no booleanas y asignaciones \texttt{float} a \texttt{int}.
+  \item Validez de etiquetas de salto (\texttt{break}/\texttt{continue} exclusivamente dentro de \texttt{while}/\texttt{for}) y no redeclaración en el mismo ámbito.
+  \item Control de flujo: todas las rutas de funciones no-\texttt{void} deben terminar en \texttt{return}; las sentencias posteriores a \texttt{return}/\texttt{break}/\texttt{continue} se marcan como inalcanzables.
+\end{itemize}
+
+\subsection{Representación Intermedia (TAC + CFG), Bytecode y VM}
+El generador \texttt{ir.ts} traduce el AST decorado a Código de Tres Direcciones (TAC) con cortocircuito explícito en operadores lógicos y construye el Grafo de Flujo de Control (CFG) particionando por líderes en bloques básicos \texttt{BB0, BB1, ...} y calculando alcanzabilidad por BFS. Finalmente, \texttt{codegen.ts} emite bytecode de pila sobre 45 \textit{opcodes} ejecutados por \texttt{BianVM} (\texttt{src/vm/vm.ts}), equipada con verificación de límites en arreglos, ejecución paso a paso (\texttt{STEP}) y \textit{watchdog} de 200\,000 instrucciones por cuadro.
+
+\section{Descripción detallada de las extensiones implementadas}
+
+\subsection{Extensión 1: Optimizador sobre AST, TAC y CFG con comparativa en vivo}
+El módulo \texttt{src/compiler/optimizer.ts} aplica un ciclo iterativo hasta punto fijo sobre TAC y CFG (además de plegado auxiliar en AST):
+\begin{enumerate}
+  \item \textbf{Constant Folding:} Plegado de operaciones aritméticas, lógicas, relacionales y promociones \texttt{i2f} entre literales.
+  \item \textbf{Constant Propagation (Kildall):} Análisis de flujo de datos hacia adelante sobre el CFG con retículo $\{\text{UNDEF}, \text{CONST}(v), \text{NAC}\}$, preservando la corrección en cabeceras de bucles y llamadas a funciones.
+  \item \textbf{Algebraic Simplification:} Reducción de identidades ($x+0$, $x-0$, $x\cdot 1$, $x\cdot 0$, $x/1$, $x-x$, $b == \text{true}$).
+  \item \textbf{Dead Code Elimination:} Plegado de saltos condicionales constantes, eliminación de bloques básicos inalcanzables en el CFG y remoción de escrituras puras sin lecturas.
+\end{enumerate}
+
+\begin{table}[h!]
+\centering
+\caption{Comparativa de métricas reales antes y después de la optimización.}
+\label{tab:opt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{Cartucho} & \textbf{Tokens} & \textbf{TAC (Antes/Desp.)} & \textbf{Bloques CFG} & \textbf{Muertos} & \textbf{Bytecode} & \textbf{Reducción} \\
+\midrule
+\texttt{snake.shu} & 726 & 515 $\to$ 371 & 95 $\to$ 91 & 0 & 974 $\to$ 692 & $-29.0\%$ \\
+\texttt{breakout.shu} & 901 & 672 $\to$ 491 & 118 $\to$ 111 & 0 & 1258 $\to$ 907 & $-27.9\%$ \\
+\texttt{pong.shu} & 650 & 482 $\to$ 346 & 77 $\to$ 75 & 1 & 888 $\to$ 618 & $-30.4\%$ \\
+\texttt{opt\_demo.shu} & 316 & 195 $\to$ 87 & 12 $\to$ 6 & 4 & 353 $\to$ 114 & $-67.7\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Extensión 2: Entorno integrado \texttt{.shu} e Inspector Visual de las 5 Fases}
+La interfaz gráfica (\texttt{src/ui/}) integra una consola portátil interactiva, editor de código con resaltado léxico, editor de sprites $8\times 8$, importación/exportación \texttt{.shu} y un Inspector Visual de 5 sub-pestañas que exhibe tabla de tokens y AFD, tablas calculadas \texttt{FIRST}/\texttt{FOLLOW}, árbol AST decorado y tabla de símbolos, comparativa TAC lado a lado con diagramas SVG del CFG (resaltando bloques muertos) y depurador vivo de la VM (\texttt{IP}, pila, marcos y globales).
+
+\section{Pruebas realizadas y sus resultados}
+Se implementó una suite automatizada con \textbf{Vitest} compuesta por 8 archivos de prueba y \textbf{24 casos de prueba} cubriendo parser \texttt{.shu}, léxico, cálculo \texttt{FIRST}/\texttt{FOLLOW}, análisis semántico, optimizador, VM/hardware, renderizadores SVG/AST y la ejecución durante 30 cuadros simulados de los cinco cartuchos precargados. Todas las pruebas aprobaron al 100\% (24/24) y la compilación de producción (\texttt{tsc --noEmit \&\& vite build}) finalizó con 0 errores.
+
+\section{Limitaciones y trabajo futuro}
+\begin{itemize}
+  \item Extender el sistema de tipos con registros (\texttt{struct}) y arreglos multidimensionales.
+  \item Ampliar la propagación de constantes a nivel interprocedural y añadir optimizaciones \textit{peephole} directamente sobre bytecode.
+  \item Incorporar un sintetizador de audio chiptune de 4 canales vía WebAudio y un segundo \textit{backend} hacia WebAssembly (\texttt{.wasm}).
+\end{itemize}
+
+\section{Contribución de cada integrante}
+\begin{table}[h!]
+\centering
+\caption{Distribución de módulos y contribuciones verificables en el repositorio Git.}
+\begin{tabular}{@{}p{4.3cm}p{4.8cm}p{5.5cm}@{}}
+\toprule
+\textbf{Integrante} & \textbf{Módulos principales} & \textbf{Aporte técnico} \\
+\midrule
+Juan Luis Arteaga Mantovani & \texttt{lexer.ts}, \texttt{grammar.ts}, \texttt{parser.ts}, \texttt{ast.ts}, pruebas léxico/sintaxis & Definición formal RegEx/AFD, GLC LL(1), cálculo automático FIRST/FOLLOW, parser LL(1)+Pratt y AST. \\
+Luis Rodrigo Rivera & \texttt{semantic.ts}, \texttt{ir.ts}, \texttt{optimizer.ts}, \texttt{codegen.ts}, pruebas semántica/opt & Tabla de símbolos, verificaciones semánticas, TAC/CFG, optimizador Kildall/DCE y generador de bytecode. \\
+Juan Manuel Cristancho Alvarez & \texttt{shuParser.ts}, \texttt{vm/*}, \texttt{hardware.ts}, \texttt{ui/*}, \texttt{cartridges/*}, \texttt{docs/*} & Formato \texttt{.shu}, VM de pila con watchdog, hardware $128\times 128$, editor de sprites, Inspector 5 fases, juegos y reporte. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Referencias bibliográficas y herramientas utilizadas}
+\begin{enumerate}
+  \item Aho, A. V., Lam, M. S., Sethi, R., \& Ullman, J. D. (2006). \textit{Compilers: Principles, Techniques, and Tools} (2nd ed.). Addison-Wesley.
+  \item Cooper, K. D., \& Torczon, L. (2011). \textit{Engineering a Compiler} (2nd ed.). Morgan Kaufmann.
+  \item Nystrom, R. (2021). \textit{Crafting Interpreters}. Genever Benning. \url{https://craftinginterpreters.com/}
+  \item Lexaloffle Games. \textit{PICO-8 Fantasy Console Manual}. \url{https://www.lexaloffle.com/pico8.php}
+  \item Herramientas de software: TypeScript 5.7, Vite 6.1, Vitest 3.0.
+  \item Herramientas de IA: Se utilizaron modelos de inteligencia artificial generativa como apoyo para la estructuración modular en TypeScript, generación de pruebas unitarias, diseño de cartuchos de ejemplo y edición de documentación técnica, verificando manualmente cada algoritmo y resultado experimental.
+\end{enumerate}
+
+\end{document}
