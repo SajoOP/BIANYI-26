@@ -777,6 +777,9 @@ export class BianyiApp {
     }
 
     this.inspectorPanel?.update(this.compileResult, this.vm);
+    if (this.activeTab === 'editor' || this.activeTab === 'sprites') {
+      this.renderEditorSpritesPreview();
+    }
   }
 
   private stepOnce(): void {
