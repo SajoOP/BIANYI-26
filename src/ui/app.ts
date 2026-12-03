@@ -742,7 +742,7 @@ export class BianyiApp {
 
       if (updated) {
         this.flushFramebuffer();
-        if (this.activeTab === 'inspector') {
+        if (this.activeTab === 'inspector' && this.inspectorPanel?.isVmTabActive()) {
           this.inspectorPanel?.update(this.compileResult, this.vm);
         }
       }

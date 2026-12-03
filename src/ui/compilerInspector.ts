@@ -60,6 +60,11 @@ export class CompilerInspectorPanel {
     this.render();
   }
 
+  /** Solo la vista de VM necesita reconstruirse durante cada frame. */
+  isVmTabActive(): boolean {
+    return this.activeSubtab === 'vm';
+  }
+
   render(): void {
     const res = this.compileResult;
     if (!res) {
