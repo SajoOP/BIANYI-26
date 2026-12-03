@@ -289,6 +289,14 @@ export class BianyiApp {
       (updatedSprites) => {
         this.cartridge.sprites = updatedSprites;
         this.hardware.setSprites(updatedSprites);
+        if (this.activeTab === 'editor' || this.activeTab === 'sprites') {
+          this.renderEditorSpritesPreview();
+        }
+      },
+      () => {
+        if (this.activeTab === 'editor' || this.activeTab === 'sprites') {
+          this.renderEditorSpritesPreview();
+        }
       },
     );
 
@@ -435,6 +443,9 @@ export class BianyiApp {
       this.updateCartridgeBadge();
       this.updateEditorHighlight();
       this.updateCursorInfo();
+      if (this.activeTab === 'editor' || this.activeTab === 'sprites') {
+        this.renderEditorSpritesPreview();
+      }
     });
     textarea.addEventListener('scroll', () => {
       highlight.scrollTop = textarea.scrollTop;
@@ -494,6 +505,13 @@ export class BianyiApp {
       const btnId = Number(el.dataset.btn);
       const press = (e: Event) => {
         e.preventDefault();
+        if ((this.activeTab === 'editor' || this.activeTab === 'sprites') && btnId <= 3) {
+          const delta = btnId === 0 || btnId === 2 ? -1 : 1;
+          this.spriteEditor?.moveActiveSprite(delta);
+          el.classList.add('pressed');
+          return;
+        }
+        this.activateConsoleForInput();
         el.classList.add('pressed');
         this.hardware.setButton(btnId, true);
       };
@@ -534,6 +552,12 @@ export class BianyiApp {
       const btnId = keyToButton(e);
       if (btnId !== null) {
         e.preventDefault();
+        if ((this.activeTab === 'editor' || this.activeTab === 'sprites') && btnId <= 3) {
+          const delta = btnId === 0 || btnId === 2 ? -1 : 1;
+          this.spriteEditor?.moveActiveSprite(delta);
+          return;
+        }
+        this.activateConsoleForInput();
         this.hardware.setButton(btnId, true);
         this.root.querySelector(`[data-btn="${btnId}"]`)?.classList.add('pressed');
       }
@@ -549,6 +573,7 @@ export class BianyiApp {
   }
 
   private switchTab(tab: MainTab): void {
+    const previousTab = this.activeTab;
     this.activeTab = tab;
     this.root.querySelectorAll<HTMLElement>('[data-tab]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tab === tab);
@@ -567,16 +592,83 @@ export class BianyiApp {
       inspector: '#tab-inspector',
     };
     for (const [k, sel] of Object.entries(sections)) {
-      // Editor y Sprites viven en el mismo espacio de trabajo; ambos botones
-      // deben llevar a la vista combinada y no desmontar el editor de sprites.
+      // Editor y Sprites viven en el mismo espacio de trabajo y conservan
+      // visible la consola física para que el preview se vea como un juego.
       const visible = tab === 'editor' || tab === 'sprites'
-        ? (k === 'editor' || k === 'sprites')
+        ? (k === 'console' || k === 'editor' || k === 'sprites')
         : k === tab;
       this.root.querySelector(sel)?.classList.toggle('hidden', !visible);
     }
     if (tab === 'inspector') {
       this.inspectorPanel?.update(this.compileResult, this.vm);
     }
+
+    if (tab === 'console' && (previousTab === 'editor' || previousTab === 'sprites')) {
+      this.loadAndBoot(true);
+    }
+
+    if (tab === 'editor' || tab === 'sprites') {
+      // El juego sigue procesando entradas mientras el editor está abierto;
+      // el preview se dibuja después de cada cambio sin bloquear la consola.
+      this.renderEditorSpritesPreview();
+    }
+  }
+
+  private activateConsoleForInput(): void {
+    if (this.activeTab === 'editor' || this.activeTab === 'sprites') {
+      this.switchTab('console');
+    }
+  }
+
+  /** Renderiza el editor y el sprite activo dentro de la pantalla 128x128. */
+  private renderEditorSpritesPreview(): void {
+    const sprite = this.spriteEditor?.getActiveSprite() ?? this.cartridge.sprites[0] ?? [];
+    this.hardware.cls(1);
+    this.hardware.rectfill(2, 2, 124, 124, 0);
+    this.hardware.rect(2, 2, 124, 124, 12);
+    this.hardware.print('EDITOR + SPRITES', 8, 7, 10);
+    this.hardware.line(8, 15, 119, 15, 6);
+
+    // La pantalla es de 128x128: dos columnas superiores y una franja inferior.
+    // El código se recorta para no invadir la zona visual del sprite.
+    this.hardware.print('CODIGO', 8, 21, 11);
+    const codeLines = this.cartridge.code
+      .split('\n')
+      .filter((line) => line.trim().length > 0)
+      .slice(0, 6);
+    codeLines.forEach((line, index) => {
+      const compact = line.trim().replace(/--.*$/, '').replace(/\s+/g, ' ').slice(0, 11);
+      if (compact.length > 0) this.hardware.print(compact, 8, 29 + index * 6, 7);
+    });
+
+    this.hardware.print('SPRITE 0', 73, 21, 12);
+    const gridX = 76;
+    const gridY = 29;
+    for (let row = 0; row < 8; row++) {
+      for (let col = 0; col < 8; col++) {
+        const color = (sprite[row * 8 + col] ?? 0) & 0x0f;
+        this.hardware.rectfill(gridX + col * 5, gridY + row * 5, 4, 4, color);
+      }
+    }
+
+    this.hardware.line(8, 67, 119, 67, 5);
+    this.hardware.print('PALETA 0-F', 8, 71, 14);
+    for (let color = 0; color < 16; color++) {
+      const x = 8 + (color % 8) * 7;
+      const y = 78 + Math.floor(color / 8) * 7;
+      this.hardware.rectfill(x, y, 5, 5, color);
+    }
+
+    this.hardware.print('HEX', 8, 101, 13);
+    for (let row = 0; row < 4; row++) {
+      let hex = '';
+      for (let col = 0; col < 8; col++) {
+        hex += ((sprite[row * 8 + col] ?? 0) & 0x0f).toString(16);
+      }
+      this.hardware.print(hex, 26, 101 + row * 6, 7);
+    }
+    this.hardware.print('__GFX__', 70, 101, 10);
+    this.flushFramebuffer();
   }
 
   private syncMetaInputs(): void {
@@ -741,10 +833,12 @@ export class BianyiApp {
       }
 
       if (updated) {
-        this.flushFramebuffer();
-        if (this.activeTab === 'inspector' && this.inspectorPanel?.isVmTabActive()) {
-          this.inspectorPanel?.update(this.compileResult, this.vm);
+        if (this.activeTab === 'console') {
+          this.flushFramebuffer();
         }
+        // El Inspector se actualiza mediante sus acciones (STEP/RUN/RESET) y
+        // al cambiar de subpestaña. Redibujarlo por frame reemplazaba sus
+        // botones y hacía imposible pulsar STEP mientras la VM corría.
       }
 
       this.rafId = requestAnimationFrame(tick);

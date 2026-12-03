@@ -14,11 +14,18 @@ export class SpriteEditorPanel {
   private paintColor = 7;
   private clipboard: number[] | null = null;
   private readonly onChange: (sprites: number[][]) => void;
+  private readonly onActiveSpriteChange?: () => void;
 
-  constructor(container: HTMLElement, sprites: number[][], onChange: (sprites: number[][]) => void) {
+  constructor(
+    container: HTMLElement,
+    sprites: number[][],
+    onChange: (sprites: number[][]) => void,
+    onActiveSpriteChange?: () => void,
+  ) {
     this.container = container;
     this.sprites = sprites;
     this.onChange = onChange;
+    this.onActiveSpriteChange = onActiveSpriteChange;
     this.bindGlobalPointerUp();
     this.render();
   }
@@ -29,6 +36,17 @@ export class SpriteEditorPanel {
       this.activeSpriteId = 0;
     }
     this.render();
+  }
+
+  getActiveSprite(): number[] {
+    return [...this.getCurrentSprite()];
+  }
+
+  moveActiveSprite(delta: number): void {
+    const bankCount = Math.min(32, Math.max(16, this.sprites.length));
+    this.activeSpriteId = (this.activeSpriteId + delta + bankCount) % bankCount;
+    this.render();
+    this.onActiveSpriteChange?.();
   }
 
   private bindGlobalPointerUp(): void {
@@ -206,6 +224,7 @@ export class SpriteEditorPanel {
       btn.addEventListener('click', () => {
         this.activeSpriteId = Number(btn.dataset.spriteId);
         this.render();
+        this.onActiveSpriteChange?.();
       });
     });
 
