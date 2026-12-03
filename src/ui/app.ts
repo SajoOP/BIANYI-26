@@ -367,7 +367,10 @@ export class BianyiApp {
       const pill = this.root.querySelector('#opt-pill')!;
       pill.textContent = this.optimizeEnabled ? 'ON' : 'OFF';
       pill.className = `opt-pill ${this.optimizeEnabled ? 'on' : 'off'}`;
-      this.loadAndBoot(this.isRunning);
+      // Al cambiar de bytecode el framebuffer se reinicia; siempre arrancamos
+      // de nuevo para que la consola vuelva a dibujar y no quede en negro si
+      // estaba pausada o detenida antes del cambio.
+      this.loadAndBoot(true);
     });
 
     const fpsSelect = this.root.querySelector<HTMLSelectElement>('#fps-select')!;
