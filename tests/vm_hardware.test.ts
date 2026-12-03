@@ -70,6 +70,27 @@ end
     expect(vm.getError()).toContain('Watchdog');
   });
 
+  it('detecta superposición de rectángulos y excluye el contacto entre bordes', () => {
+    const code = `
+fn overlaps_test(x1: float, y1: float, w1: float, h1: float, x2: float, y2: float, w2: float, h2: float) -> bool
+  return overlaps(x1, y1, w1, h1, x2, y2, w2, h2)
+end
+
+fn overlaps_int_args() -> bool
+  return overlaps(0, 0, 10, 10, 9, 9, 2, 2)
+end
+`;
+    const res = compileBianScript(code, true);
+    expect(res.success).toBe(true);
+
+    const vm = new BianVM(res.activeBytecode!, new VirtualHardware());
+    expect(vm.callFunction('overlaps_test', [0, 0, 10, 10, 9, 9, 2, 2])).toBe(true);
+    expect(vm.callFunction('overlaps_test', [0, 0, 10, 10, 10, 0, 4, 4])).toBe(false);
+    expect(vm.callFunction('overlaps_test', [0, 0, 10, 10, 20, 0, 4, 4])).toBe(false);
+    expect(vm.callFunction('overlaps_int_args')).toBe(true);
+    expect(vm.getError()).toBeNull();
+  });
+
   it('permite ejecución paso a paso (STEP) exponiendo la pila y el IP en vivo', () => {
     const code = `
 fn suma(a: int, b: int) -> int

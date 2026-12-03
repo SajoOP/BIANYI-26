@@ -184,6 +184,7 @@ Nota de semántica de bucles: `for i: int = inicio, limite [, paso] do ... end` 
 | `max` | `max(a: num, b: num) -> num` | Máximo entre dos números |
 | `tostr` | `tostr(v: int \| float \| bool \| str) -> str` | Conversión explícita a cadena (sin violar `str + int` prohibido) |
 | `len` | `len(x: T[] \| str) -> int` | Longitud de un arreglo o cadena |
+| `overlaps` | `overlaps(x1: float, y1: float, w1: float, h1: float, x2: float, y2: float, w2: float, h2: float) -> bool` | Comprueba si dos rectángulos axis-aligned se superponen; tocar bordes no cuenta |
 
 ---
 

@@ -124,7 +124,7 @@ fn _update()
       if bricks[idx] != 0
         let rx: int = 4 + c * 15
         let ry: int = 20 + r * 8
-        if bx >= rx - 2 and bx <= rx + 15 and by >= ry - 2 and by <= ry + 7
+        if overlaps(bx - 2.0, by - 2.0, 4.0, 4.0, rx, ry, 14.0, 7.0)
           bricks[idx] = 0
           bricks_left = bricks_left - 1
           score = score + (5 - r) * 10
