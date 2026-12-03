@@ -3,6 +3,7 @@ import breakoutRaw from './breakout.shu?raw';
 import pongRaw from './pong.shu?raw';
 import optDemoRaw from './opt_demo.shu?raw';
 import erroresDemoRaw from './errores_demo.shu?raw';
+import invasoresRaw from './invasores.shu?raw';
 
 export interface BuiltinCartridgeEntry {
   id: string;
@@ -14,6 +15,7 @@ export const BUILTIN_CARTRIDGES: BuiltinCartridgeEntry[] = [
   { id: 'snake', filename: 'snake.shu', raw: snakeRaw },
   { id: 'breakout', filename: 'breakout.shu', raw: breakoutRaw },
   { id: 'pong', filename: 'pong.shu', raw: pongRaw },
+  { id: 'invasores', filename: 'invasores.shu', raw: invasoresRaw },
   { id: 'opt_demo', filename: 'opt_demo.shu', raw: optDemoRaw },
   { id: 'errores_demo', filename: 'errores_demo.shu', raw: erroresDemoRaw },
 ];

@@ -3,7 +3,7 @@
  */
 
 import { createEmptySprite, SPRITE_SIZE } from '../cartridge/shuParser.ts';
-import { BIANYI_PALETTE, PALETTE_RGB } from '../console/hardware.ts';
+import { BIANYI_PALETTE, COLOR_FORMAT, PALETTE_RGB565 } from '../console/hardware.ts';
 
 export class SpriteEditorPanel {
   private readonly container: HTMLElement;
@@ -85,7 +85,7 @@ export class SpriteEditorPanel {
     const img = ctx.createImageData(SPRITE_SIZE, SPRITE_SIZE);
     for (let i = 0; i < 64; i++) {
       const c = (sprite[i] ?? 0) & 0x0f;
-      const [r, g, b] = PALETTE_RGB[c];
+      const [r, g, b] = PALETTE_RGB565[c];
       const off = i * 4;
       img.data[off] = r;
       img.data[off + 1] = g;
@@ -141,7 +141,7 @@ export class SpriteEditorPanel {
           </div>
 
           <div class="panel-card" style="background:var(--bg-surface-2)">
-            <div class="card-title">Paleta 16 Colores (0–F)</div>
+            <div class="card-title">Paleta 16 Colores (0–F) · salida ${COLOR_FORMAT}</div>
             <div class="palette-grid">
               ${BIANYI_PALETTE.map((hex, idx) => {
                 const darkText = idx === 7 || idx === 10 || idx === 15 || idx === 6;

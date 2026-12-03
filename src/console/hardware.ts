@@ -37,6 +37,28 @@ export const PALETTE_RGB: ReadonlyArray<readonly [number, number, number]> = BIA
   parseInt(hex.slice(5, 7), 16),
 ]);
 
+/** Profundidad de salida de la consola virtual: color de 16 bits RGB565. */
+export const COLOR_DEPTH_BITS = 16;
+export const COLOR_FORMAT = 'RGB565' as const;
+
+function encodeRgb565([r, g, b]: readonly [number, number, number]): number {
+  return ((Math.round(r * 31 / 255) << 11) |
+    (Math.round(g * 63 / 255) << 5) |
+    Math.round(b * 31 / 255)) & 0xffff;
+}
+
+function decodeRgb565(value: number): readonly [number, number, number] {
+  const r = (value >> 11) & 0x1f;
+  const g = (value >> 5) & 0x3f;
+  const b = value & 0x1f;
+  return [Math.round(r * 255 / 31), Math.round(g * 255 / 63), Math.round(b * 255 / 31)];
+}
+
+/** La paleta se presenta cuantizada al formato real de salida de 16 bits. */
+export const PALETTE_RGB565: ReadonlyArray<readonly [number, number, number]> = PALETTE_RGB.map((rgb) =>
+  decodeRgb565(encodeRgb565(rgb)),
+);
+
 export const BUTTON_LABELS = ['LEFT', 'RIGHT', 'UP', 'DOWN', 'Z', 'X'] as const;
 
 /**
@@ -396,7 +418,7 @@ export class VirtualHardware {
   renderToRgba(rgbaBuffer: Uint8ClampedArray): void {
     for (let i = 0; i < this.framebuffer.length; i++) {
       const colorIdx = this.framebuffer[i] & 0x0f;
-      const [r, g, b] = PALETTE_RGB[colorIdx];
+      const [r, g, b] = PALETTE_RGB565[colorIdx];
       const off = i * 4;
       rgbaBuffer[off] = r;
       rgbaBuffer[off + 1] = g;

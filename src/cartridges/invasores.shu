@@ -1,0 +1,238 @@
+__bianyi26__ 1.0
+__meta__
+title: Invasores 26
+author: Equipo BIANYI
+description: Shooter arcade de oleadas con enemigos, disparos, vidas y dificultad progresiva
+__code__
+-- INVASORES 26 en BianScript
+-- Controles: Izquierda / Derecha para mover, Z para disparar, X para reiniciar
+
+let enemy_count: int = 24
+let enemy_x: float[] = new float[24]
+let enemy_y: float[] = new float[24]
+let enemy_alive: int[] = new int[24]
+let shot_x: float[] = new float[4]
+let shot_y: float[] = new float[4]
+let shot_live: int[] = new int[4]
+let player_x: float = 60.0
+let enemy_dir: float = 1.0
+let enemy_speed: float = 0.35
+let enemy_drop: float = 0.0
+let enemy_bullet_x: float = 0.0
+let enemy_bullet_y: float = 0.0
+let enemy_bullet_live: int = 0
+let score: int = 0
+let lives: int = 3
+let wave: int = 1
+let cooldown: int = 0
+let frame: int = 0
+let game_over: bool = false
+let won: bool = false
+
+fn setup_wave()
+  enemy_count = 24
+  for i: int = 0, enemy_count do
+    enemy_alive[i] = 1
+    enemy_x[i] = 12.0 + (i % 8) * 14.0
+    enemy_y[i] = 24.0 + flr(i / 8) * 11.0
+  end
+  enemy_dir = 1.0
+  enemy_speed = 0.35 + wave * 0.08
+  enemy_bullet_live = 0
+end
+
+fn reset_shots()
+  for i: int = 0, 4 do
+    shot_live[i] = 0
+  end
+end
+
+fn reset_game()
+  player_x = 60.0
+  score = 0
+  lives = 3
+  wave = 1
+  frame = 0
+  cooldown = 0
+  game_over = false
+  won = false
+  reset_shots()
+  setup_wave()
+end
+
+fn fire_player()
+  if cooldown > 0
+    return
+  end
+  for i: int = 0, 4 do
+    if shot_live[i] == 0
+      shot_live[i] = 1
+      shot_x[i] = player_x + 3.0
+      shot_y[i] = 113.0
+      cooldown = 9
+      break
+    end
+  end
+end
+
+fn _init()
+  reset_game()
+end
+
+fn _update()
+  if game_over or won
+    if btnp(5)
+      reset_game()
+    end
+    return
+  end
+
+  if btn(0)
+    player_x = player_x - 2.4
+  end
+  if btn(1)
+    player_x = player_x + 2.4
+  end
+  if player_x < 2.0
+    player_x = 2.0
+  end
+  if player_x > 124.0
+    player_x = 124.0
+  end
+  if btnp(4)
+    fire_player()
+  end
+  if cooldown > 0
+    cooldown = cooldown - 1
+  end
+
+  -- Movimiento de la formación: al tocar un borde, baja y cambia de sentido.
+  let edge_hit: bool = false
+  for i: int = 0, enemy_count do
+    if enemy_alive[i] == 1
+      enemy_x[i] = enemy_x[i] + enemy_dir * enemy_speed
+      if enemy_x[i] < 5.0 or enemy_x[i] > 123.0
+        edge_hit = true
+      end
+    end
+  end
+  if edge_hit
+    enemy_dir = -enemy_dir
+    for i: int = 0, enemy_count do
+      enemy_y[i] = enemy_y[i] + 3.0
+    end
+  end
+
+  -- Actualizar disparos del jugador y comprobar impactos.
+  for s: int = 0, 4 do
+    if shot_live[s] == 1
+      shot_y[s] = shot_y[s] - 3.5
+      if shot_y[s] < 15.0
+        shot_live[s] = 0
+      else
+        for i: int = 0, enemy_count do
+          if enemy_alive[i] == 1 and abs(shot_x[s] - enemy_x[i]) < 6.0 and abs(shot_y[s] - enemy_y[i]) < 5.0
+            enemy_alive[i] = 0
+            shot_live[s] = 0
+            score = score + 10 * wave
+            break
+          end
+        end
+      end
+    end
+  end
+
+  -- La formación responde con un disparo que aparece cada cierto tiempo.
+  frame = frame + 1
+  if enemy_bullet_live == 0 and frame % 34 == 0
+    let shooter: int = flr(rnd(enemy_count))
+    enemy_bullet_x = enemy_x[shooter]
+    enemy_bullet_y = enemy_y[shooter] + 5.0
+    enemy_bullet_live = 1
+  end
+  if enemy_bullet_live == 1
+    enemy_bullet_y = enemy_bullet_y + 2.0 + wave * 0.15
+    if enemy_bullet_y > 128.0
+      enemy_bullet_live = 0
+    elif enemy_bullet_x >= player_x - 3.0 and enemy_bullet_x <= player_x + 9.0 and enemy_bullet_y > 115.0
+      enemy_bullet_live = 0
+      lives = lives - 1
+      if lives <= 0
+        game_over = true
+      end
+    end
+  end
+
+  -- Si los invasores llegan abajo, la partida termina.
+  for i: int = 0, enemy_count do
+    if enemy_alive[i] == 1 and enemy_y[i] > 104.0
+      game_over = true
+    end
+  end
+
+  let remaining: int = 0
+  for i: int = 0, enemy_count do
+    remaining = remaining + enemy_alive[i]
+  end
+  if remaining == 0
+    if wave >= 3
+      won = true
+    else
+      wave = wave + 1
+      setup_wave()
+    end
+  end
+end
+
+fn _draw()
+  cls(1)
+  rectfill(0, 0, 128, 13, 0)
+  line(0, 13, 127, 13, 6)
+  print("PTS:" + tostr(score), 3, 4, 10)
+  print("VID:" + tostr(lives), 47, 4, 7)
+  print("OLA:" + tostr(wave), 91, 4, 12)
+
+  -- Invasores y sus filas de color.
+  for i: int = 0, enemy_count do
+    if enemy_alive[i] == 1
+      let enemy_col: int = 8 + (i / 8) * 2
+      rectfill(flr(enemy_x[i]) - 4, flr(enemy_y[i]) - 3, 8, 5, enemy_col)
+      rect(flr(enemy_x[i]) - 4, flr(enemy_y[i]) - 3, 8, 5, 7)
+    end
+  end
+
+  -- Nave, disparos y proyectil enemigo.
+  rectfill(flr(player_x), 116, 8, 3, 12)
+  rectfill(flr(player_x) + 3, 113, 2, 3, 7)
+  for s: int = 0, 4 do
+    if shot_live[s] == 1
+      rectfill(flr(shot_x[s]), flr(shot_y[s]), 2, 5, 10)
+    end
+  end
+  if enemy_bullet_live == 1
+    rectfill(flr(enemy_bullet_x), flr(enemy_bullet_y), 2, 5, 8)
+  end
+
+  if game_over
+    rectfill(14, 50, 100, 34, 0)
+    rect(14, 50, 100, 34, 8)
+    print("INVASORES TE VENCEN", 22, 57, 8)
+    print("X: REINTENTAR", 38, 70, 7)
+  elif won
+    rectfill(14, 50, 100, 34, 0)
+    rect(14, 50, 100, 34, 11)
+    print("GALAXIA SALVADA!", 31, 57, 11)
+    print("X: JUGAR DE NUEVO", 30, 70, 7)
+  end
+end
+__gfx__
+-- Matriz hexadecimal de sprites 8x8 (paleta 0-f)
+-- sprite 0
+00077000
+00777000
+07777770
+77777777
+07777770
+00777000
+00707000
+00000000

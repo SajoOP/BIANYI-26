@@ -14,7 +14,7 @@ import {
 } from '../cartridge/shuParser.ts';
 import { BUILTIN_CARTRIDGES, ERROR_SNIPPET_PRESETS } from '../cartridges/index.ts';
 import { compileBianScript, CompileResult } from '../compiler/pipeline.ts';
-import { SCREEN_HEIGHT, SCREEN_WIDTH, VirtualHardware } from '../console/hardware.ts';
+import { COLOR_DEPTH_BITS, COLOR_FORMAT, SCREEN_HEIGHT, SCREEN_WIDTH, VirtualHardware } from '../console/hardware.ts';
 import { BianVM } from '../vm/vm.ts';
 import logoUrl from './assets/bianyi-logo.png';
 import shuMarkUrl from './assets/shu-mark.png';
@@ -93,8 +93,7 @@ export class BianyiApp {
 
           <nav class="nav-pills-stack" id="nav-pills">
             <button class="pill-tab-btn active" data-tab="console">Consola</button>
-            <button class="pill-tab-btn" data-tab="editor">Editor</button>
-            <button class="pill-tab-btn" data-tab="sprites">Sprites</button>
+            <button class="pill-tab-btn" data-tab="editor">Editor + Sprites</button>
             <button class="pill-tab-btn" data-tab="inspector">Inspector del compilador</button>
           </nav>
         </header>
@@ -189,6 +188,7 @@ export class BianyiApp {
                 </div>
                 <span id="screen-cart-name">snake.shu</span>
                 <span id="screen-opt-state">OPT: ON</span>
+                <span id="screen-color-depth">${COLOR_DEPTH_BITS}-BIT ${COLOR_FORMAT}</span>
               </div>
             </div>
 
@@ -238,6 +238,7 @@ export class BianyiApp {
 
           <!-- TAB 2: EDITOR DE CODIGO -->
           <section id="tab-editor" class="hidden">
+            <div class="editor-sprite-workbench">
             <div class="panel-card">
               <div class="editor-toolbar">
                 <div class="preset-bar">
@@ -264,10 +265,11 @@ export class BianyiApp {
 
               <div class="diag-list" id="editor-diagnostics" style="max-height:130px;"></div>
             </div>
-          </section>
 
-          <!-- TAB 3: EDITOR DE SPRITES -->
-          <section id="tab-sprites" class="hidden"></section>
+            <!-- Editor de sprites integrado en la misma consola de trabajo -->
+            <section id="tab-sprites"></section>
+            </div>
+          </section>
 
           <!-- TAB 4: INSPECTOR DEL COMPILADOR -->
           <section id="tab-inspector" class="hidden"></section>
@@ -565,7 +567,12 @@ export class BianyiApp {
       inspector: '#tab-inspector',
     };
     for (const [k, sel] of Object.entries(sections)) {
-      this.root.querySelector(sel)?.classList.toggle('hidden', k !== tab);
+      // Editor y Sprites viven en el mismo espacio de trabajo; ambos botones
+      // deben llevar a la vista combinada y no desmontar el editor de sprites.
+      const visible = tab === 'editor' || tab === 'sprites'
+        ? (k === 'editor' || k === 'sprites')
+        : k === tab;
+      this.root.querySelector(sel)?.classList.toggle('hidden', !visible);
     }
     if (tab === 'inspector') {
       this.inspectorPanel?.update(this.compileResult, this.vm);
