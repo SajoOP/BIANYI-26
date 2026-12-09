@@ -620,6 +620,23 @@ export class BianVM {
         this.stack.push(x1 < x2 + w2 && x1 + w1 > x2 && y1 < y2 + h2 && y1 + h1 > y2);
         break;
       }
+      case 20: {
+        const [x, y, w, h] = args.map(Number);
+        this.stack.push(
+          x + w <= 0 || y + h <= 0 || x >= this.hardware.width || y >= this.hardware.height,
+        );
+        break;
+      }
+      case 21: {
+        const min = Math.trunc(Number(args[0]));
+        const max = Math.trunc(Number(args[1]));
+        if (min > max) {
+          this.fail("Syscall 'random_int' requiere min <= max", line);
+          break;
+        }
+        this.stack.push(min + Math.floor(this.hardware.rnd(max - min + 1)));
+        break;
+      }
       default:
         this.fail(`Syscall desconocida id=${sysId}`, line);
     }

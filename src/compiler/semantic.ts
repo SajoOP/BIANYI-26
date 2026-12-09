@@ -106,6 +106,8 @@ export const BUILTIN_SYSCALLS: BuiltinSyscallSpec[] = [
   { id: 17, name: 'tostr', paramTypes: [INT_TYPE], returnType: STR_TYPE, polymorphic: 'tostr', description: 'Convierte int/float/bool a str' },
   { id: 18, name: 'len', paramTypes: [makeArrayType(INT_TYPE)], returnType: INT_TYPE, polymorphic: 'len', description: 'Longitud de un arreglo o cadena' },
   { id: 19, name: 'overlaps', paramTypes: [FLOAT_TYPE, FLOAT_TYPE, FLOAT_TYPE, FLOAT_TYPE, FLOAT_TYPE, FLOAT_TYPE, FLOAT_TYPE, FLOAT_TYPE], returnType: BOOL_TYPE, description: 'Indica si dos rectángulos axis-aligned se superponen; tocar bordes no cuenta' },
+  { id: 20, name: 'offscreen', paramTypes: [FLOAT_TYPE, FLOAT_TYPE, FLOAT_TYPE, FLOAT_TYPE], returnType: BOOL_TYPE, description: 'Indica si un rectángulo está completamente fuera de la pantalla' },
+  { id: 21, name: 'random_int', paramTypes: [INT_TYPE, INT_TYPE], returnType: INT_TYPE, description: 'Entero pseudoaleatorio en el rango inclusivo [min, max]' },
 ];
 
 export const SYSCALL_MAP = new Map<string, BuiltinSyscallSpec>(

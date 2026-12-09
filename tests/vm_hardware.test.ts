@@ -91,6 +91,49 @@ end
     expect(vm.getError()).toBeNull();
   });
 
+  it('detecta rectángulos completamente fuera de pantalla', () => {
+    const code = `
+fn is_offscreen(x: float, y: float, w: float, h: float) -> bool
+  return offscreen(x, y, w, h)
+end
+`;
+    const res = compileBianScript(code, true);
+    expect(res.success).toBe(true);
+
+    const vm = new BianVM(res.activeBytecode!, new VirtualHardware());
+    expect(vm.callFunction('is_offscreen', [0, 0, 8, 8])).toBe(false);
+    expect(vm.callFunction('is_offscreen', [124, 0, 8, 8])).toBe(false);
+    expect(vm.callFunction('is_offscreen', [128, 0, 8, 8])).toBe(true);
+    expect(vm.callFunction('is_offscreen', [-8, 0, 8, 8])).toBe(true);
+    expect(vm.callFunction('is_offscreen', [0, 128, 8, 8])).toBe(true);
+    expect(vm.getError()).toBeNull();
+  });
+
+  it('genera enteros aleatorios con límites inclusivos y rechaza rangos invertidos', () => {
+    const code = `
+fn random_between(min: int, max: int) -> int
+  return random_int(min, max)
+end
+`;
+    const res = compileBianScript(code, true);
+    expect(res.success).toBe(true);
+
+    const vm = new BianVM(res.activeBytecode!, new VirtualHardware(0x80000000));
+    expect(vm.callFunction('random_between', [0, 1])).toBe(1);
+    for (let i = 0; i < 20; i++) {
+      const value = vm.callFunction('random_between', [-3, 5]);
+      expect(Number.isInteger(value)).toBe(true);
+      expect(Number(value)).toBeGreaterThanOrEqual(-3);
+      expect(Number(value)).toBeLessThanOrEqual(5);
+    }
+    expect(vm.callFunction('random_between', [4, 4])).toBe(4);
+    expect(vm.getError()).toBeNull();
+
+    const invalidVm = new BianVM(res.activeBytecode!, new VirtualHardware(42));
+    expect(invalidVm.callFunction('random_between', [2, 1])).toBeNull();
+    expect(invalidVm.getError()).toContain('requiere min <= max');
+  });
+
   it('permite ejecución paso a paso (STEP) exponiendo la pila y el IP en vivo', () => {
     const code = `
 fn suma(a: int, b: int) -> int

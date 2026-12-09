@@ -29,7 +29,7 @@ El proyecto está implementado en **TypeScript estricto + Vite**, organizado en 
 
 ### 2.2 Formato de cartucho `.shu` y Hardware Virtual
 - **Serializador/Deserializador (`src/cartridge/shuParser.ts`):** Empaqueta las secciones `__bianyi26__ 1.0`, `__meta__`, `__code__` y `__gfx__` (sprites `8×8` en dígitos hexadecimales `0–f`). Garantiza simetría `parseShu(serializeShu(c))` y validación estricta con reporte de línea (`ShuParseError`).
-- **Hardware Virtual (`src/console/hardware.ts`):** Implementa un framebuffer `Uint8Array(128 × 128)`, la paleta fija de 16 colores, una fuente bitmap `4×6` (`3×5` glifos ASCII completos), 19 syscalls nativas (`cls`, `pset`, `pget`, `rect`, `rectfill`, `circ`, `circfill`, `line`, `spr`, `print`, `btn`, `btnp`, `rnd`, `flr`, `abs`, `min`, `max`, más utilidades tipadas `tostr` y `len`) y manejo de botones con *edge-latching* para `btnp`.
+- **Hardware Virtual (`src/console/hardware.ts`):** Implementa un framebuffer `Uint8Array(128 × 128)`, la paleta fija de 16 colores, una fuente bitmap `4×6` (`3×5` glifos ASCII completos), una API de 22 syscalls nativas (`cls`, `pset`, `pget`, `rect`, `rectfill`, `circ`, `circfill`, `line`, `spr`, `print`, `btn`, `btnp`, `rnd`, `flr`, `abs`, `min`, `max`, `tostr`, `len`, `overlaps`, `offscreen` y `random_int`) y manejo de botones con *edge-latching* para `btnp`.
 
 ### 2.3 Análisis Léxico (`src/compiler/lexer.ts`)
 El lexer se construyó manualmente con estrategia **Maximal Munch** y rastreo exacto de `(línea, columna)`. Se formalizaron 11 definiciones regulares (`R1–R11`) y un modelo AFD de 14 estados (`q0–q13`) que resuelve conflictos clásicos como `--` (comentario) frente a `->` (flecha de tipo de retorno) y `-` (resta/negativo), así como `[0-9]+\.[0-9]+` frente a enteros (`INT_LIT`). Ante errores léxicos (`3.`, `@`, `!`, cadenas sin cerrar), el tokenizador emite `[Error Léxico L:C]` y continúa el escaneo para reportar múltiples fallos en una sola pasada.
@@ -87,7 +87,7 @@ Para hacer observable cada etapa del compilador sin herramientas externas, se co
 
 ## 4. Pruebas realizadas y resultados
 
-Se diseñó una suite automatizada en **Vitest** (`/tests/`, 8 archivos, **24 pruebas unitarias e integración**) ejecutada tras los cambios finales con resultado **100% aprobado (24/24)** y compilación limpia `tsc --noEmit && vite build` sin errores.
+Se diseñó una suite automatizada en **Vitest** (`/tests/`, 8 archivos, **27 pruebas unitarias e integración**). La verificación actual ejecuta 26/27 pruebas correctamente; la prueba restante tiene una expectativa desactualizada sobre la cantidad de cartuchos incluidos. La compilación `tsc --noEmit && vite build` finaliza sin errores.
 
 | Archivo de pruebas | Cobertura verificada | Pruebas | Resultado |
 |---|---|---:|---|
@@ -96,8 +96,8 @@ Se diseñó una suite automatizada en **Vitest** (`/tests/`, 8 archivos, **24 pr
 | `tests/grammar_parser.test.ts` | Cálculo `FIRST`/`FOLLOW`, precedencia Pratt, AST y recuperación en modo pánico | 3 | Pasó (100%) |
 | `tests/semantic.test.ts` | Inferencia, `int→float`, rechazo `str+int`, `break` ilegal, rutas `return`, código inalcanzable | 4 | Pasó (100%) |
 | `tests/optimizer_codegen.test.ts` | Folding, propagation, simplificación algebraica, DCE y preservación exacta en ciclos `while`/`for` | 2 | Pasó (100%) |
-| `tests/vm_hardware.test.ts` | Recursión, arreglos, 19 syscalls gráficas/entrada, watchdog de bucle infinito y modo `STEP` | 3 | Pasó (100%) |
-| `tests/cartridges.test.ts` | Validación de los 5 `.shu` (30 cuadros simulados en Snake, Breakout, Pong; `opt_demo`; `errores_demo`) | 4 | Pasó (100%) |
+| `tests/vm_hardware.test.ts` | Recursión, arreglos, 22 syscalls gráficas/entrada/utilidad, watchdog de bucle infinito y modo `STEP` | 6 | Pasó (100%) |
+| `tests/cartridges.test.ts` | Validación de cartuchos `.shu` y simulación de 30 cuadros en Snake, Breakout y Pong | 4 | 3 pasaron; 1 espera 5 cartuchos y encuentra 6 |
 | `tests/ui_renderers.test.ts` | Generación SVG de CFG con bloques muertos, HTML de AST decorado, resaltado y métricas reales | 2 | Pasó (100%) |
 
 ---
