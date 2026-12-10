@@ -523,6 +523,9 @@ export function optimizeIR(ir: IRProgram, astOptimizations = 0): OptimizationRes
       for (const blk of activeCfg.blocks) {
         const init = new Map<string, LatticeVal>();
         if (blk.id === activeCfg.entryBlockId) {
+          for (let slot = 0; slot < ir.globalCount; slot++) {
+            init.set(`G:${slot}`, NAC);
+          }
           for (const p of fn.params) {
             init.set(`L:${p.slot}`, NAC);
           }
