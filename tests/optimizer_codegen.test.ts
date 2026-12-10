@@ -70,4 +70,37 @@ end
     expect(vmUnopt.callFunction('suma_n', [5])).toBe(42);
     expect(vmOpt.callFunction('suma_n', [5])).toBe(42);
   });
+
+  it('no propaga como constante globales mutables en ramas de control', () => {
+    const code = `
+let bullet_live: int = 0
+let bullet_y: int = 0
+
+fn update(fire: bool)
+  if bullet_live == 0 and fire
+    bullet_live = 1
+  end
+  if bullet_live == 1
+    bullet_y = bullet_y + 1
+  end
+end
+
+fn read_y() -> int
+  return bullet_y
+end
+`;
+    const res = compileBianScript(code, true);
+    expect(res.success).toBe(true);
+
+    const vmUnopt = new BianVM(res.unoptimizedBytecode!, new VirtualHardware());
+    const vmOpt = new BianVM(res.optimizedBytecode!, new VirtualHardware());
+
+    vmUnopt.runTopLevel();
+    vmOpt.runTopLevel();
+    vmUnopt.callFunction('update', [false]);
+    vmOpt.callFunction('update', [false]);
+
+    expect(vmUnopt.callFunction('read_y')).toBe(0);
+    expect(vmOpt.callFunction('read_y')).toBe(0);
+  });
 });

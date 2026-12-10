@@ -61,6 +61,66 @@ describe('Validación de Cartuchos .shu precargados', () => {
     }
   });
 
+  it('conserva las vidas de invasores tras recibir un disparo', () => {
+    const entry = BUILTIN_CARTRIDGES.find((c) => c.id === 'invasores')!;
+    const cart = parseShu(entry.raw);
+    const code = `${cart.code}
+fn force_player_hit()
+  enemy_bullet_live = 1
+  enemy_bullet_x = player_x + 2.0
+  enemy_bullet_y = 114.0
+end
+
+fn read_lives() -> int
+  return lives
+end
+`;
+
+    for (const optimize of [false, true]) {
+      const comp = compileBianScript(code, optimize);
+      expect(comp.success).toBe(true);
+
+      const hw = new VirtualHardware(1234);
+      const vm = new BianVM(comp.activeBytecode!, hw);
+      vm.boot();
+      vm.callFunction('force_player_hit');
+      vm.tickFrame();
+
+      expect(vm.getError()).toBeNull();
+      expect(vm.callFunction('read_lives')).toBe(2);
+      expect(hw.printHistory).toContain('VID:2');
+    }
+  });
+
+  it('mantiene la misma pérdida de vidas en invasores con y sin optimizaciones', () => {
+    const entry = BUILTIN_CARTRIDGES.find((c) => c.id === 'invasores')!;
+    const cart = parseShu(entry.raw);
+    const code = `${cart.code}
+fn read_lives() -> int
+  return lives
+end
+`;
+    const lifeTimelines: number[][] = [];
+
+    for (const optimize of [false, true]) {
+      const comp = compileBianScript(code, optimize);
+      expect(comp.success).toBe(true);
+
+      const vm = new BianVM(comp.activeBytecode!, new VirtualHardware(1234));
+      vm.boot();
+      const timeline: number[] = [];
+      for (let frame = 0; frame < 320; frame++) {
+        vm.tickFrame();
+        expect(vm.getError()).toBeNull();
+        timeline.push(Number(vm.callFunction('read_lives')));
+      }
+      lifeTimelines.push(timeline);
+    }
+
+    expect(lifeTimelines[0]).toContain(2);
+    expect(lifeTimelines[1]).toEqual(lifeTimelines[0]);
+  });
+
   it('opt_demo.shu produce exactamente los mismos resultados (20 y 42) con reducciones medibles de TAC, bloques muertos y Bytecode', () => {
     const entry = BUILTIN_CARTRIDGES.find((c) => c.id === 'opt_demo')!;
     const cart = parseShu(entry.raw);
